@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { AlertCircle, Loader2 } from 'lucide-react'
+import { AlertCircle, HelpCircle, Loader2, ShieldAlert } from 'lucide-react'
+import { isDemoMode } from '../../config/appMode'
 import { EXAMPLE_PROMPTS } from '../../services/demoData'
 import {
   troubleshootCommand,
@@ -7,7 +8,7 @@ import {
 } from '../../services/troubleshootService'
 import type {
   ExamplePrompt,
-  TroubleshootResult,
+  TroubleshootOutcome,
   TroubleshootStatus,
 } from '../../types/troubleshoot'
 import { ExampleChips } from './ExampleChips'
@@ -31,10 +32,11 @@ function scrollElementIntoView(element: HTMLElement | null) {
 }
 
 export function TroubleshooterWorkspace() {
+  const demoMode = isDemoMode()
   const [input, setInput] = useState('')
   const [selectedExampleId, setSelectedExampleId] = useState<string | null>(null)
   const [status, setStatus] = useState<TroubleshootStatus>('idle')
-  const [result, setResult] = useState<TroubleshootResult | null>(null)
+  const [outcome, setOutcome] = useState<TroubleshootOutcome | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [announcement, setAnnouncement] = useState('')
 
@@ -58,7 +60,7 @@ export function TroubleshooterWorkspace() {
       scrollElementIntoView(errorAlertRef.current)
       errorAlertRef.current.focus({ preventScroll: true })
     }
-  }, [status, result, errorMessage])
+  }, [status, outcome, errorMessage])
 
   function cancelInFlightRequest() {
     if (abortControllerRef.current) {
@@ -94,7 +96,7 @@ export function TroubleshooterWorkspace() {
     cancelInFlightRequest()
     setInput('')
     setSelectedExampleId(null)
-    setResult(null)
+    setOutcome(null)
     setErrorMessage(null)
     setStatus('idle')
     setAnnouncement('Cleared input and results.')
@@ -113,11 +115,15 @@ export function TroubleshooterWorkspace() {
 
     setStatus('loading')
     setErrorMessage(null)
-    setResult(null)
-    setAnnouncement('Analyzing terminal input in Demo Mode.')
+    setOutcome(null)
+    setAnnouncement(
+      demoMode
+        ? 'Analyzing terminal input in Demo Mode.'
+        : 'Sending troubleshooting request to ShellAid.',
+    )
 
     try {
-      const nextResult = await troubleshootCommand({
+      const nextOutcome = await troubleshootCommand({
         input,
         signal: controller.signal,
       })
@@ -126,9 +132,17 @@ export function TroubleshooterWorkspace() {
         return
       }
 
-      setResult(nextResult)
+      setOutcome(nextOutcome)
       setStatus('success')
-      setAnnouncement('Sample troubleshooting result ready.')
+      setAnnouncement(
+        nextOutcome.kind === 'clarification'
+          ? 'More information is needed before suggesting a command.'
+          : nextOutcome.kind === 'refusal'
+            ? 'This request cannot be fulfilled.'
+            : nextOutcome.isDemo
+              ? 'Sample troubleshooting result ready.'
+              : 'Live troubleshooting result ready.',
+      )
     } catch (error) {
       if (requestId !== activeRequestIdRef.current) {
         return
@@ -196,7 +210,11 @@ export function TroubleshooterWorkspace() {
               className="h-5 w-5 shrink-0 animate-spin text-[#38BDF8] motion-reduce:animate-none"
               aria-hidden="true"
             />
-            <span>Matching against Demo Mode troubleshooting examples...</span>
+            <span>
+              {demoMode
+                ? 'Matching against Demo Mode troubleshooting examples...'
+                : 'Analyzing your command issue with Adaption AI...'}
+            </span>
           </section>
         )}
 
@@ -213,15 +231,68 @@ export function TroubleshooterWorkspace() {
             />
             <div className="space-y-1">
               <h2 className="font-semibold text-[#FBBF24]">
-                No live AI response available
+                {demoMode ? 'No live AI response available' : 'Troubleshooting request failed'}
               </h2>
               <p className="leading-relaxed text-slate-100">{errorMessage}</p>
             </div>
           </section>
         )}
 
-        {status === 'success' && result && (
-          <ResultCard result={result} headingRef={resultHeadingRef} />
+        {status === 'success' && outcome?.kind === 'command' && (
+          <ResultCard result={outcome} headingRef={resultHeadingRef} />
+        )}
+
+        {status === 'success' && outcome?.kind === 'clarification' && (
+          <article
+            aria-labelledby="clarification-heading"
+            className="space-y-4 rounded-xl border border-[#38BDF8]/40 bg-[#1E293B] p-5 shadow-sm sm:p-6"
+          >
+            <div className="flex items-start gap-3">
+              <HelpCircle
+                className="mt-0.5 h-5 w-5 shrink-0 text-[#38BDF8]"
+                aria-hidden="true"
+              />
+              <div className="space-y-1.5">
+                <h2
+                  ref={resultHeadingRef}
+                  id="clarification-heading"
+                  tabIndex={-1}
+                  className="text-lg font-semibold text-[#F8FAFC] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8]"
+                >
+                  More details needed
+                </h2>
+                <p className="text-sm leading-relaxed text-slate-300">{outcome.message}</p>
+              </div>
+            </div>
+            <ul className="list-disc space-y-1.5 pl-9 text-sm text-slate-200">
+              {outcome.questions.map((question) => (
+                <li key={question}>{question}</li>
+              ))}
+            </ul>
+          </article>
+        )}
+
+        {status === 'success' && outcome?.kind === 'refusal' && (
+          <article
+            aria-labelledby="refusal-heading"
+            className="flex items-start gap-3 rounded-xl border border-[#FBBF24]/40 bg-[#1E293B] p-5 shadow-sm sm:p-6"
+          >
+            <ShieldAlert
+              className="mt-0.5 h-5 w-5 shrink-0 text-[#FBBF24]"
+              aria-hidden="true"
+            />
+            <div className="space-y-1.5">
+              <h2
+                ref={resultHeadingRef}
+                id="refusal-heading"
+                tabIndex={-1}
+                className="text-lg font-semibold text-[#F8FAFC] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FBBF24]"
+              >
+                Request declined
+              </h2>
+              <p className="text-sm leading-relaxed text-slate-300">{outcome.message}</p>
+            </div>
+          </article>
         )}
       </div>
     </main>

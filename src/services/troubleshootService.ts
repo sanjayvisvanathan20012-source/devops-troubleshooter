@@ -1,4 +1,10 @@
-import type { ExamplePrompt, TroubleshootRequest, TroubleshootResult } from '../types/troubleshoot'
+import { isDemoMode } from '../config/appMode'
+import type {
+  ExamplePrompt,
+  TroubleshootApiResponse,
+  TroubleshootOutcome,
+  TroubleshootRequest,
+} from '../types/troubleshoot'
 import { DEMO_RESPONSES, EXAMPLE_PROMPTS, MAX_INPUT_LENGTH } from './demoData'
 
 export type TroubleshootErrorCode =
@@ -6,14 +12,18 @@ export type TroubleshootErrorCode =
   | 'INPUT_TOO_LONG'
   | 'UNSUPPORTED_DEMO_QUERY'
   | 'ABORTED'
+  | 'API_ERROR'
+  | 'INVALID_RESPONSE'
 
 export class TroubleshootServiceError extends Error {
   readonly code: TroubleshootErrorCode
+  readonly status?: number
 
-  constructor(code: TroubleshootErrorCode, message: string) {
+  constructor(code: TroubleshootErrorCode, message: string, status?: number) {
     super(message)
     this.name = 'TroubleshootServiceError'
     this.code = code
+    this.status = status
   }
 }
 
@@ -88,13 +98,154 @@ function waitWithAbort(delayMs: number, signal?: AbortSignal): Promise<void> {
   })
 }
 
+async function runDemoTroubleshooting(
+  request: TroubleshootRequest,
+): Promise<TroubleshootOutcome> {
+  await waitWithAbort(DEMO_LATENCY_MS, request.signal)
+
+  const exampleId = matchExampleId(request.input)
+  if (!exampleId) {
+    throw new TroubleshootServiceError(
+      'UNSUPPORTED_DEMO_QUERY',
+      'Live AI troubleshooting is unavailable in Demo Mode. Select one of the supported example chips above (Linux, Docker, Git, or Networking) to inspect a sample analysis.',
+    )
+  }
+
+  return {
+    kind: 'command',
+    ...DEMO_RESPONSES[exampleId],
+    isDemo: true,
+  }
+}
+
+function parseErrorMessage(payload: unknown, fallback: string): string {
+  if (typeof payload === 'object' && payload !== null && 'error' in payload) {
+    const errorObj = (payload as { error?: unknown }).error
+    if (
+      typeof errorObj === 'object' &&
+      errorObj !== null &&
+      'message' in errorObj &&
+      typeof (errorObj as { message?: unknown }).message === 'string'
+    ) {
+      return (errorObj as { message: string }).message
+    }
+  }
+  return fallback
+}
+
+function isValidApiOutcome(payload: unknown): payload is TroubleshootApiResponse {
+  if (typeof payload !== 'object' || payload === null || !('kind' in payload)) {
+    return false
+  }
+
+  const candidate = payload as Record<string, unknown>
+  if (candidate.kind === 'command') {
+    return (
+      typeof candidate.summary === 'string' &&
+      typeof candidate.command === 'string' &&
+      (candidate.commandKind === 'diagnostic' || candidate.commandKind === 'state-changing') &&
+      typeof candidate.explanation === 'string' &&
+      Array.isArray(candidate.flags) &&
+      (candidate.riskLevel === 'low' ||
+        candidate.riskLevel === 'medium' ||
+        candidate.riskLevel === 'high') &&
+      Array.isArray(candidate.warnings) &&
+      typeof candidate.rollback === 'string' &&
+      Array.isArray(candidate.verificationSteps)
+    )
+  }
+
+  if (candidate.kind === 'clarification') {
+    return (
+      typeof candidate.message === 'string' &&
+      Array.isArray(candidate.questions)
+    )
+  }
+
+  if (candidate.kind === 'refusal') {
+    return typeof candidate.message === 'string'
+  }
+
+  return false
+}
+
+async function runLiveTroubleshooting(
+  request: TroubleshootRequest,
+): Promise<TroubleshootOutcome> {
+  let response: Response
+  try {
+    response = await fetch('/api/troubleshoot', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ input: request.input.trim() }),
+      signal: request.signal,
+    })
+  } catch (error) {
+    if (error instanceof Error && error.name === 'AbortError') {
+      throw new TroubleshootServiceError('ABORTED', 'Request was cancelled.')
+    }
+    throw new TroubleshootServiceError(
+      'API_ERROR',
+      'Unable to reach the troubleshooting service. Check your connection and try again.',
+    )
+  }
+
+  let payload: unknown
+  try {
+    payload = await response.json()
+  } catch {
+    if (!response.ok) {
+      throw new TroubleshootServiceError(
+        'API_ERROR',
+        'The troubleshooting service returned an unexpected error.',
+        response.status,
+      )
+    }
+    throw new TroubleshootServiceError(
+      'INVALID_RESPONSE',
+      'The troubleshooting service returned an invalid response.',
+      response.status,
+    )
+  }
+
+  if (!response.ok) {
+    const message = parseErrorMessage(
+      payload,
+      'The troubleshooting service could not complete this request.',
+    )
+    throw new TroubleshootServiceError('API_ERROR', message, response.status)
+  }
+
+  if (!isValidApiOutcome(payload)) {
+    throw new TroubleshootServiceError(
+      'INVALID_RESPONSE',
+      'The troubleshooting service returned a malformed response payload.',
+      response.status,
+    )
+  }
+
+  if (payload.kind === 'command') {
+    return {
+      ...payload,
+      isDemo: false,
+    }
+  }
+
+  return {
+    ...payload,
+    isDemo: false,
+  }
+}
+
 /**
- * Replaceable async troubleshooting service.
- * Currently runs strictly in Demo Mode using isolated sample responses.
+ * Async troubleshooting service.
+ * Defaults to live mode (POST /api/troubleshoot) unless VITE_DEMO_MODE=true.
  */
 export async function troubleshootCommand(
   request: TroubleshootRequest,
-): Promise<TroubleshootResult> {
+): Promise<TroubleshootOutcome> {
   const trimmed = request.input.trim()
 
   if (!trimmed) {
@@ -111,15 +262,9 @@ export async function troubleshootCommand(
     )
   }
 
-  await waitWithAbort(DEMO_LATENCY_MS, request.signal)
-
-  const exampleId = matchExampleId(trimmed)
-  if (!exampleId) {
-    throw new TroubleshootServiceError(
-      'UNSUPPORTED_DEMO_QUERY',
-      'Live AI troubleshooting is unavailable in Demo Mode. Select one of the supported example chips above (Linux, Docker, Git, or Networking) to inspect a sample analysis.',
-    )
+  if (isDemoMode()) {
+    return runDemoTroubleshooting(request)
   }
 
-  return DEMO_RESPONSES[exampleId]
+  return runLiveTroubleshooting(request)
 }

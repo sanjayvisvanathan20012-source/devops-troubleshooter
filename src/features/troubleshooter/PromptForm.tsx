@@ -1,5 +1,6 @@
 import type { FormEvent, KeyboardEvent, RefObject } from 'react'
 import { Loader2, Lock, RotateCcw, Send } from 'lucide-react'
+import { isDemoMode } from '../../config/appMode'
 import { MAX_INPUT_LENGTH } from '../../services/demoData'
 
 interface PromptFormProps {
@@ -19,6 +20,7 @@ export function PromptForm({
   onSubmit,
   onClear,
 }: PromptFormProps) {
+  const demoMode = isDemoMode()
   const isBlank = value.trim().length === 0
   const isNearLimit = value.length >= MAX_INPUT_LENGTH - 200
   const isSubmitDisabled = isBlank || isLoading
@@ -95,7 +97,9 @@ export function PromptForm({
       >
         <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#FBBF24]" aria-hidden="true" />
         <span>
-          Remove passwords, access tokens, and API keys before pasting terminal logs. Submitted input is not saved.
+          {demoMode
+            ? 'Remove passwords, access tokens, and API keys before pasting terminal logs. Demo Mode stays local and does not save input.'
+            : 'Remove passwords, access tokens, and API keys before pasting terminal logs. Live requests are processed by Adaption through the ShellAid server API.'}
         </span>
       </p>
 

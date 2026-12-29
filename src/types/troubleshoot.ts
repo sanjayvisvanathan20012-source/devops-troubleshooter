@@ -24,6 +24,53 @@ export interface TroubleshootResult {
   isDemo: boolean
 }
 
+export interface TroubleshootClarification {
+  kind: 'clarification'
+  message: string
+  questions: string[]
+  isDemo: boolean
+}
+
+export interface TroubleshootRefusal {
+  kind: 'refusal'
+  message: string
+  isDemo: boolean
+}
+
+export type TroubleshootOutcome =
+  | ({ kind: 'command' } & TroubleshootResult)
+  | TroubleshootClarification
+  | TroubleshootRefusal
+
+export interface TroubleshootCommandPayload {
+  kind: 'command'
+  summary: string
+  command: string
+  commandKind: CommandKind
+  explanation: string
+  flags: CommandFlag[]
+  riskLevel: RiskLevel
+  warnings: string[]
+  rollback: string
+  verificationSteps: string[]
+}
+
+export interface TroubleshootClarificationPayload {
+  kind: 'clarification'
+  message: string
+  questions: string[]
+}
+
+export interface TroubleshootRefusalPayload {
+  kind: 'refusal'
+  message: string
+}
+
+export type TroubleshootApiResponse =
+  | TroubleshootCommandPayload
+  | TroubleshootClarificationPayload
+  | TroubleshootRefusalPayload
+
 export interface ExamplePrompt {
   id: 'linux-permission' | 'docker-restart' | 'git-merge' | 'networking-port'
   category: ExampleCategory
