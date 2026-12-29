@@ -36,3 +36,9 @@ coverage/
 *.njsproj
 *.sln
 *.sw?
+
+# Playwright test artifacts
+playwright-report/
+test-results/
+playwright/.cache/
+tests/screenshots/

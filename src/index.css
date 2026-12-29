@@ -5,6 +5,9 @@
   --color-surface: #1E293B;
   --color-accent: #38BDF8;
   --color-foreground: #F8FAFC;
+  --color-muted: #94A3B8;
+  --color-success: #34D399;
+  --color-warning: #FBBF24;
 }
 
 @layer base {
@@ -12,6 +15,7 @@
   body,
   #root {
     min-height: 100%;
+    overflow-x: clip;
   }
 
   body {
@@ -20,5 +24,22 @@
     font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  code,
+  pre,
+  textarea {
+    font-variant-ligatures: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }
