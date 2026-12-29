@@ -84,3 +84,70 @@ test.describe('ShellAid live mode (mocked /api/troubleshoot)', () => {
     await expect(page.getByRole('article')).toHaveCount(0)
   })
 })
+
+test.describe('ShellAid live mode rate-limit and non-JSON error handling', () => {
+  test('handles HTTP 429 with Retry-After header and does not retry automatically', async ({
+    page,
+  }) => {
+    let callCount = 0
+    await page.route('**/api/troubleshoot', async (route) => {
+      callCount += 1
+      await route.fulfill({
+        status: 429,
+        contentType: 'application/json',
+        headers: { 'Retry-After': '45' },
+        body: JSON.stringify({ error: { code: 'RATE_LIMITED', message: 'Slow down' } }),
+      })
+    })
+
+    await page.goto('/')
+    await page.locator('#terminal-input').fill('docker ps error')
+    await page.getByRole('button', { name: 'Troubleshoot', exact: true }).click()
+
+    const alert = page.getByRole('alert')
+    await expect(alert).toBeVisible()
+    await expect(alert).toContainText(/45 seconds/i)
+    await page.waitForTimeout(300)
+    expect(callCount).toBe(1)
+  })
+
+  test('handles non-JSON HTTP 429 firewall responses gracefully', async ({ page }) => {
+    let callCount = 0
+    await page.route('**/api/troubleshoot', async (route) => {
+      callCount += 1
+      await route.fulfill({
+        status: 429,
+        contentType: 'text/html',
+        body: '<html><body>Too Many Requests</body></html>',
+      })
+    })
+
+    await page.goto('/')
+    await page.locator('#terminal-input').fill('git merge error')
+    await page.getByRole('button', { name: 'Troubleshoot', exact: true }).click()
+
+    const alert = page.getByRole('alert')
+    await expect(alert).toBeVisible()
+    await expect(alert).toContainText(/Too many requests/i)
+    expect(callCount).toBe(1)
+  })
+
+  test('handles non-JSON 502 gateway errors without exposing raw HTML', async ({ page }) => {
+    await page.route('**/api/troubleshoot', async (route) => {
+      await route.fulfill({
+        status: 502,
+        contentType: 'text/html',
+        body: '<html><body>Internal Proxy Error</body></html>',
+      })
+    })
+
+    await page.goto('/')
+    await page.locator('#terminal-input').fill('port 3000 in use')
+    await page.getByRole('button', { name: 'Troubleshoot', exact: true }).click()
+
+    const alert = page.getByRole('alert')
+    await expect(alert).toBeVisible()
+    await expect(alert).toContainText(/unexpected error/i)
+    await expect(alert).not.toContainText('Internal Proxy Error')
+  })
+})

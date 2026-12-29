@@ -9,10 +9,14 @@ function localApiPlugin(mode: string): Plugin {
     apply: 'serve',
     configureServer(server) {
       const env = loadEnv(mode, process.cwd(), '')
+      const rawEnabled = (process.env.ADAPTION_ENABLED ?? env.ADAPTION_ENABLED ?? '')
+        .trim()
+        .toLowerCase()
       const handler = createTroubleshootHandler({
         clientOptions: {
           apiKey: process.env.ADAPTION_API_KEY ?? env.ADAPTION_API_KEY,
           model: process.env.ADAPTION_MODEL ?? env.ADAPTION_MODEL,
+          enabled: rawEnabled === 'false' ? false : undefined,
         },
       })
 

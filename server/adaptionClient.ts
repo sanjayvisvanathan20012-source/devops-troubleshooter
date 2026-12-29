@@ -23,6 +23,7 @@ export interface AdaptionDiagnosticLog {
 export interface AdaptionClientOptions {
   apiKey?: string
   model?: string
+  enabled?: boolean
   timeoutMs?: number
   fetchImpl?: typeof fetch
   onDiagnosticLog?: (entry: AdaptionDiagnosticLog) => void
@@ -78,6 +79,13 @@ function isUnsupportedStructuredOutputError(bodyText: string): boolean {
   )
 }
 
+function isExplicitlyDisabled(options: AdaptionClientOptions): boolean {
+  if (options.enabled !== undefined) {
+    return options.enabled === false
+  }
+  return (process.env.ADAPTION_ENABLED ?? '').trim().toLowerCase() === 'false'
+}
+
 export async function requestTroubleshooting(
   userInput: string,
   options: AdaptionClientOptions = {},
@@ -102,6 +110,16 @@ export async function requestTroubleshooting(
     emitDiagnosticLog(diagnostic, options.onDiagnosticLog)
   }
 
+  if (isExplicitlyDisabled(options)) {
+    finalizeLog('disabled')
+    throw new AppError(
+      503,
+      'SERVICE_UNAVAILABLE',
+      'Live AI troubleshooting is temporarily unavailable. Please try again later.',
+      'disabled',
+    )
+  }
+
   const apiKey = (options.apiKey ?? process.env.ADAPTION_API_KEY ?? '').trim()
   if (!apiKey) {
     finalizeLog('missing_api_key')
@@ -121,117 +139,140 @@ export async function requestTroubleshooting(
     controller.abort()
   }, timeoutMs)
 
-  let response: Response
+  let data: AdaptionCompletionPayload
   try {
-    response = await fetchImpl(ADAPTION_ENDPOINT, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        model,
-        stream: false,
-        max_tokens: MAX_OUTPUT_TOKENS,
-        messages: [
-          {
-            role: 'system',
-            content: SYSTEM_PROMPT,
-          },
-          {
-            role: 'user',
-            content: userInput,
-          },
-        ],
-        response_format: {
-          type: 'json_schema',
-          json_schema: {
-            name: 'shellaid_troubleshoot_response',
-            strict: true,
-            schema: TROUBLESHOOT_JSON_SCHEMA,
-          },
+    let response: Response
+    try {
+      response = await fetchImpl(ADAPTION_ENDPOINT, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
         },
-      }),
-      signal: controller.signal,
-    })
-  } catch (error) {
-    if (error instanceof Error && error.name === 'AbortError') {
-      finalizeLog('timeout')
-      throw new AppError(
-        504,
-        'GATEWAY_TIMEOUT',
-        'The AI provider timed out before returning a response.',
-        'timeout',
-      )
-    }
+        body: JSON.stringify({
+          model,
+          stream: false,
+          max_tokens: MAX_OUTPUT_TOKENS,
+          messages: [
+            {
+              role: 'system',
+              content: SYSTEM_PROMPT,
+            },
+            {
+              role: 'user',
+              content: userInput,
+            },
+          ],
+          response_format: {
+            type: 'json_schema',
+            json_schema: {
+              name: 'shellaid_troubleshoot_response',
+              strict: true,
+              schema: TROUBLESHOOT_JSON_SCHEMA,
+            },
+          },
+        }),
+        signal: controller.signal,
+      })
+    } catch (error) {
+      if (error instanceof Error && error.name === 'AbortError') {
+        finalizeLog('timeout')
+        throw new AppError(
+          504,
+          'GATEWAY_TIMEOUT',
+          'The AI provider timed out before returning a response.',
+          'timeout',
+        )
+      }
 
-    finalizeLog('network_error')
-    throw new AppError(
-      503,
-      'SERVICE_UNAVAILABLE',
-      'Unable to reach the AI provider. Please try again later.',
-      'network_error',
-    )
-  } finally {
-    clearTimeout(timeoutId)
-  }
-
-  diagnostic.upstreamStatus = response.status
-
-  if (!response.ok) {
-    if (response.status === 429) {
-      finalizeLog('rate_limited')
-      throw new AppError(
-        429,
-        'RATE_LIMITED',
-        'Too many requests right now. Please wait a moment and try again.',
-        'rate_limited',
-      )
-    }
-
-    if (response.status === 401 || response.status === 403) {
-      finalizeLog('auth_failure')
+      finalizeLog('network_error')
       throw new AppError(
         503,
         'SERVICE_UNAVAILABLE',
-        'Live AI troubleshooting is currently unavailable due to a server authentication issue.',
-        'auth_failure',
+        'Unable to reach the AI provider. Please try again later.',
+        'network_error',
       )
     }
 
-    if (response.status === 400 || response.status === 422) {
-      const errorText = await response.text().catch(() => '')
-      if (isUnsupportedStructuredOutputError(errorText)) {
-        finalizeLog('unsupported_structured_output')
+    diagnostic.upstreamStatus = response.status
+
+    if (!response.ok) {
+      if (response.status === 429) {
+        finalizeLog('rate_limited')
         throw new AppError(
-          502,
-          'BAD_GATEWAY',
-          'The AI provider rejected the structured output configuration.',
-          'unsupported_structured_output',
+          429,
+          'RATE_LIMITED',
+          'Too many requests right now. Please wait a moment and try again.',
+          'rate_limited',
         )
       }
+
+      if (response.status === 401 || response.status === 403) {
+        finalizeLog('auth_failure')
+        throw new AppError(
+          503,
+          'SERVICE_UNAVAILABLE',
+          'Live AI troubleshooting is currently unavailable due to a server authentication issue.',
+          'auth_failure',
+        )
+      }
+
+      if (response.status === 400 || response.status === 422) {
+        const errorText = await response.text().catch(() => '')
+        if (controller.signal.aborted) {
+          finalizeLog('timeout')
+          throw new AppError(
+            504,
+            'GATEWAY_TIMEOUT',
+            'The AI provider timed out while returning an error response.',
+            'timeout',
+          )
+        }
+        if (isUnsupportedStructuredOutputError(errorText)) {
+          finalizeLog('unsupported_structured_output')
+          throw new AppError(
+            502,
+            'BAD_GATEWAY',
+            'The AI provider rejected the structured output configuration.',
+            'unsupported_structured_output',
+          )
+        }
+      }
+
+      finalizeLog('upstream_error')
+      throw new AppError(
+        502,
+        'BAD_GATEWAY',
+        'The AI provider returned an error response.',
+        'upstream_error',
+      )
     }
 
-    finalizeLog('upstream_error')
-    throw new AppError(
-      502,
-      'BAD_GATEWAY',
-      'The AI provider returned an error response.',
-      'upstream_error',
-    )
-  }
-
-  let data: AdaptionCompletionPayload
-  try {
-    data = (await response.json()) as AdaptionCompletionPayload
-  } catch {
-    finalizeLog('invalid_upstream_json')
-    throw new AppError(
-      502,
-      'BAD_GATEWAY',
-      'The AI provider returned invalid JSON.',
-      'invalid_upstream_json',
-    )
+    try {
+      data = (await response.json()) as AdaptionCompletionPayload
+    } catch (error) {
+      if (
+        controller.signal.aborted ||
+        (error instanceof Error && error.name === 'AbortError')
+      ) {
+        finalizeLog('timeout')
+        throw new AppError(
+          504,
+          'GATEWAY_TIMEOUT',
+          'The AI provider timed out while sending the response body.',
+          'timeout',
+        )
+      }
+      finalizeLog('invalid_upstream_json')
+      throw new AppError(
+        502,
+        'BAD_GATEWAY',
+        'The AI provider returned invalid JSON.',
+        'invalid_upstream_json',
+      )
+    }
+  } finally {
+    clearTimeout(timeoutId)
   }
 
   if (typeof data.model === 'string' && data.model.trim()) {

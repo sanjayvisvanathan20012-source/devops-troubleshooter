@@ -12,18 +12,26 @@ export type TroubleshootErrorCode =
   | 'INPUT_TOO_LONG'
   | 'UNSUPPORTED_DEMO_QUERY'
   | 'ABORTED'
+  | 'RATE_LIMITED'
   | 'API_ERROR'
   | 'INVALID_RESPONSE'
 
 export class TroubleshootServiceError extends Error {
   readonly code: TroubleshootErrorCode
   readonly status?: number
+  readonly retryAfterSeconds?: number
 
-  constructor(code: TroubleshootErrorCode, message: string, status?: number) {
+  constructor(
+    code: TroubleshootErrorCode,
+    message: string,
+    status?: number,
+    retryAfterSeconds?: number,
+  ) {
     super(message)
     this.name = 'TroubleshootServiceError'
     this.code = code
     this.status = status
+    this.retryAfterSeconds = retryAfterSeconds
   }
 }
 
@@ -133,6 +141,39 @@ function parseErrorMessage(payload: unknown, fallback: string): string {
   return fallback
 }
 
+function parseRetryAfterSeconds(headerValue: string | null): number | undefined {
+  if (!headerValue) {
+    return undefined
+  }
+
+  const trimmed = headerValue.trim()
+  if (/^\d+$/.test(trimmed)) {
+    const seconds = Number.parseInt(trimmed, 10)
+    if (Number.isFinite(seconds) && seconds > 0) {
+      return Math.min(seconds, 3600)
+    }
+    return undefined
+  }
+
+  const parsedDateMs = Date.parse(trimmed)
+  if (!Number.isNaN(parsedDateMs)) {
+    const deltaSeconds = Math.ceil((parsedDateMs - Date.now()) / 1000)
+    if (deltaSeconds > 0) {
+      return Math.min(deltaSeconds, 3600)
+    }
+  }
+
+  return undefined
+}
+
+function formatRateLimitMessage(retryAfterSeconds?: number): string {
+  if (retryAfterSeconds !== undefined) {
+    const unit = retryAfterSeconds === 1 ? 'second' : 'seconds'
+    return `Too many requests. Please wait about ${retryAfterSeconds} ${unit} before trying again.`
+  }
+  return 'Too many requests. Please wait a moment before trying again.'
+}
+
 function isValidApiOutcome(payload: unknown): payload is TroubleshootApiResponse {
   if (typeof payload !== 'object' || payload === null || !('kind' in payload)) {
     return false
@@ -192,6 +233,16 @@ async function runLiveTroubleshooting(
     )
   }
 
+  if (response.status === 429) {
+    const retryAfterSeconds = parseRetryAfterSeconds(response.headers.get('Retry-After'))
+    throw new TroubleshootServiceError(
+      'RATE_LIMITED',
+      formatRateLimitMessage(retryAfterSeconds),
+      429,
+      retryAfterSeconds,
+    )
+  }
+
   let payload: unknown
   try {
     payload = await response.json()
@@ -199,7 +250,7 @@ async function runLiveTroubleshooting(
     if (!response.ok) {
       throw new TroubleshootServiceError(
         'API_ERROR',
-        'The troubleshooting service returned an unexpected error.',
+        'The troubleshooting service returned an unexpected error. Please try again later.',
         response.status,
       )
     }

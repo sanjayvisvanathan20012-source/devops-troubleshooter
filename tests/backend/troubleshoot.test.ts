@@ -555,3 +555,87 @@ describe('Phase 05 response completion & diagnostics regressions', () => {
     assert.equal(serializedLog.includes('INTERNAL_REASONING_MARKER'), false)
   })
 })
+
+describe('Phase 06 production hardening regressions', () => {
+  it('returns sanitized 503 and never calls upstream when emergency switch is disabled', async () => {
+    let calledFetch = false
+    const logs: Array<Record<string, unknown>> = []
+
+    const handler = createTroubleshootHandler({
+      clientOptions: {
+        apiKey: 'test-key-value',
+        enabled: false,
+        onDiagnosticLog: (entry) => logs.push(entry as unknown as Record<string, unknown>),
+        fetchImpl: (async () => {
+          calledFetch = true
+          return new Response('{}')
+        }) as typeof fetch,
+      },
+    })
+
+    const res = await invokeHandler(handler, {
+      rawBody: JSON.stringify({ input: 'Which process is using port 5173?' }),
+    })
+
+    assert.equal(res.statusCode, 503)
+    assert.equal(calledFetch, false)
+    assert.match(res.body, /temporarily unavailable/i)
+    assert.equal(logs[0]?.validationFailure, 'disabled')
+  })
+
+  it('sanitizes non-JSON upstream error responses without leaking raw body', async () => {
+    const logs: Array<Record<string, unknown>> = []
+    const handler = createTroubleshootHandler({
+      clientOptions: {
+        apiKey: 'test-key-value',
+        onDiagnosticLog: (entry) => logs.push(entry as unknown as Record<string, unknown>),
+        fetchImpl: (async () =>
+          new Response('<html><body>Bad Gateway Secret Stack</body></html>', {
+            status: 502,
+            headers: { 'Content-Type': 'text/html' },
+          })) as typeof fetch,
+      },
+    })
+
+    const res = await invokeHandler(handler, {
+      rawBody: JSON.stringify({ input: 'ls permission denied' }),
+    })
+
+    assert.equal(res.statusCode, 502)
+    assert.equal(res.body.includes('Secret Stack'), false)
+    assert.equal(res.body.includes('<html>'), false)
+    assert.equal(logs[0]?.validationFailure, 'upstream_error')
+  })
+
+  it('times out cleanly when upstream stalls during response body consumption', async () => {
+    const logs: Array<Record<string, unknown>> = []
+    const handler = createTroubleshootHandler({
+      clientOptions: {
+        apiKey: 'test-key-value',
+        timeoutMs: 25,
+        onDiagnosticLog: (entry) => logs.push(entry as unknown as Record<string, unknown>),
+        fetchImpl: (async (_url: string | URL | Request, init?: RequestInit) => {
+          return {
+            ok: true,
+            status: 200,
+            json: () =>
+              new Promise((_resolve, reject) => {
+                init?.signal?.addEventListener('abort', () => {
+                  const err = new Error('Body aborted')
+                  err.name = 'AbortError'
+                  reject(err)
+                })
+              }),
+          } as unknown as Response
+        }) as typeof fetch,
+      },
+    })
+
+    const res = await invokeHandler(handler, {
+      rawBody: JSON.stringify({ input: 'ls permission denied' }),
+    })
+
+    assert.equal(res.statusCode, 504)
+    assert.equal(logs[0]?.validationFailure, 'timeout')
+  })
+})

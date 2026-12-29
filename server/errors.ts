@@ -11,6 +11,7 @@ export type BackendErrorCode =
 
 export type DiagnosticFailureCategory =
   | 'none'
+  | 'disabled'
   | 'missing_api_key'
   | 'timeout'
   | 'network_error'
