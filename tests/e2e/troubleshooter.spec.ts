@@ -53,16 +53,16 @@ function trackConsoleErrors(page: Page): string[] {
   return errors
 }
 
-test.describe('ShellAid functional suite (desktop)', () => {
+test.describe('DevFix functional suite (desktop)', () => {
   test('renders homepage with Demo Mode disclosure, no fake API status, and terminal favicon', async ({
     page,
   }) => {
     const errors = trackConsoleErrors(page)
     await page.goto('/')
 
-    await expect(page).toHaveTitle('ShellAid')
+    await expect(page).toHaveTitle('DevFix')
     await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', '/favicon.svg')
-    await expect(page.getByText('ShellAid', { exact: true })).toBeVisible()
+    await expect(page.getByText('DevFix', { exact: true })).toBeVisible()
     await expect(page.getByText('Demo Mode', { exact: true })).toBeVisible()
     await expect(
       page.getByRole('heading', { level: 1, name: 'Troubleshoot your terminal.' }),
@@ -275,7 +275,7 @@ test.describe('ShellAid functional suite (desktop)', () => {
   })
 })
 
-test.describe('ShellAid responsive smoke tests', () => {
+test.describe('DevFix responsive smoke tests', () => {
   for (const viewport of VIEWPORTS) {
     test(`no overflow or clipped controls at ${viewport.name}`, async ({ page }) => {
       const errors = trackConsoleErrors(page)

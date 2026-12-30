@@ -1,6 +1,6 @@
 # Architecture
 
-ShellAid separates its browser UI from its AI provider integration using a thin Backend-for-Frontend (BFF) serverless handler. The same `server/handler.ts` logic runs inside both local Vite development middleware and the production Vercel Node.js function so local behavior matches deployment closely.
+DevFix separates its browser UI from its AI provider integration using a thin Backend-for-Frontend (BFF) serverless handler. The same `server/handler.ts` logic runs inside both local Vite development middleware and the production Vercel Node.js function so local behavior matches deployment closely.
 
 ## System Overview
 
@@ -56,7 +56,7 @@ sequenceDiagram
 
 ### React Component Architecture (`src/`)
 - `src/App.tsx`: Minimal layout shell composing `Header`, `TroubleshooterWorkspace`, and `Footer`.
-- `src/components/Header.tsx`: Displays the `ShellAid` wordmark and renders the `Demo Mode` badge **only** when `isDemoMode()` is `true`.
+- `src/components/Header.tsx`: Displays the `DevFix` wordmark and renders the `Demo Mode` badge **only** when `isDemoMode()` is `true`.
 - `src/components/Footer.tsx`: Product attribution and reminder to review commands before running them.
 - `src/components/CodeBlock.tsx`: Monospace terminal block with keyboard-focusable horizontal scroll (`overflow-x-auto`) and clipboard copy feedback (`Copied` / `Copy failed`).
 - `src/features/troubleshooter/ExampleChips.tsx`: Four editable example prompts covering Linux, Docker, Git, and networking.
@@ -83,7 +83,7 @@ Keeping business logic in `server/` (outside `api/` and `src/`) prevents Vercel 
 - `server/errors.ts`: Typed `AppError`, public error codes, and internal `DiagnosticFailureCategory` labels.
 
 ### Local Development Middleware (`vite.config.ts`)
-During `npm run dev`, a local-only Vite plugin (`shellaid-local-api`) intercepts `/api/troubleshoot`, reads `ADAPTION_API_KEY`, `ADAPTION_MODEL`, and `ADAPTION_ENABLED` from `.env.local` or process environment strictly inside Node, and delegates to `createTroubleshootHandler`. No secrets are exposed via `VITE_` variables or included in `dist/`.
+During `npm run dev`, a local-only Vite plugin (`devfix-local-api`) intercepts `/api/troubleshoot`, reads `ADAPTION_API_KEY`, `ADAPTION_MODEL`, and `ADAPTION_ENABLED` from `.env.local` or process environment strictly inside Node, and delegates to `createTroubleshootHandler`. No secrets are exposed via `VITE_` variables or included in `dist/`.
 
 ## Timeout Lifecycle
 The `60,000ms` `AbortController` timer wraps **both** the upstream `fetch()` call and response body consumption (`response.json()` / `response.text()`). `clearTimeout(timeoutId)` executes only in the outer `finally` block so a slow or stalled upstream body triggers a clean HTTP `504` timeout instead of hanging indefinitely.

@@ -1,4 +1,4 @@
-# ShellAid
+# DevFix
 
 **Safe, structured AI troubleshooting for Linux, macOS, Docker, Git, and networking commands.**
 
@@ -14,7 +14,7 @@
 
 ## Project Overview
 
-ShellAid is a full-stack web application built for the **Build with Adaption** hackathon (organized by GDG On Campus IIMT Meerut). Developers paste a terminal error or describe a CLI issue and receive a structured troubleshooting guide containing a single recommended command, diagnostic vs. state-changing classification, risk level, flag explanations, safety warnings, rollback guidance, and verification steps.
+DevFix is a full-stack web application built for the **Build with Adaption** hackathon (organized by GDG On Campus IIMT Meerut). Developers paste a terminal error or describe a CLI issue and receive a structured troubleshooting guide containing a single recommended command, diagnostic vs. state-changing classification, risk level, flag explanations, safety warnings, rollback guidance, and verification steps.
 
 The application runs in **Live Mode** (powered by the Adaption Chat Completions API via a server-side endpoint) by default, and includes an explicit **Demo Mode** (`VITE_DEMO_MODE=true`) for deterministic offline previews and automated testing.
 
@@ -26,7 +26,7 @@ When debugging Linux, Docker, Git, or networking issues under time pressure, dev
 - How to verify the fix or roll it back if something goes wrong.
 - Whether they accidentally pasted credentials into an external prompt.
 
-ShellAid addresses these gaps with strict schema validation, safety filtering, least-privilege recommendations, and clear explanations before a user runs anything in their terminal.
+DevFix addresses these gaps with strict schema validation, safety filtering, least-privilege recommendations, and clear explanations before a user runs anything in their terminal.
 
 ## Key Features
 
@@ -42,13 +42,13 @@ ShellAid addresses these gaps with strict schema validation, safety filtering, l
 > Captured in deterministic **Demo Mode** (`VITE_DEMO_MODE=true`) using synthetic sample data.
 
 ### Desktop Homepage
-![ShellAid desktop homepage showing header with Demo Mode badge, four editable example chips, and terminal input form](docs/images/homepage.png)
+![DevFix desktop homepage showing header with Demo Mode badge, four editable example chips, and terminal input form](docs/images/homepage.png)
 
 ### Desktop Troubleshooting Result
-![ShellAid troubleshooting result card displaying read-only diagnostic badge, low risk indicator, ls -l ./deploy.sh command block, flag breakdown, safety warnings, rollback guidance, and verification steps](docs/images/troubleshooting-result.png)
+![DevFix troubleshooting result card displaying read-only diagnostic badge, low risk indicator, ls -l ./deploy.sh command block, flag breakdown, safety warnings, rollback guidance, and verification steps](docs/images/troubleshooting-result.png)
 
 ### Mobile Interface (375x812)
-![ShellAid responsive mobile interface stacked cleanly without horizontal overflow](docs/images/mobile.png)
+![DevFix responsive mobile interface stacked cleanly without horizontal overflow](docs/images/mobile.png)
 
 ## Technology Stack
 
@@ -80,16 +80,16 @@ See [docs/architecture.md](docs/architecture.md) for the full sequence diagram, 
 
 ## Adaption AI Integration
 
-ShellAid integrates directly with the **Adaption Chat Completions REST API** (`https://api.prod.adaptionlabs.ai/api/v1/chat/completions`) using the hosted **`qwen3.5-397b`** model:
+DevFix integrates directly with the **Adaption Chat Completions REST API** (`https://api.prod.adaptionlabs.ai/api/v1/chat/completions`) using the hosted **`qwen3.5-397b`** model:
 
-- **Why Adaption**: Provides an OpenAI-compatible Chat Completions interface with structured JSON output (`response_format: json_schema`), allowing ShellAid to enforce strict command/explanation contracts while keeping integration minimal with native `fetch`.
+- **Why Adaption**: Provides an OpenAI-compatible Chat Completions interface with structured JSON output (`response_format: json_schema`), allowing DevFix to enforce strict command/explanation contracts while keeping integration minimal with native `fetch`.
 - **Server-side Bearer authentication**: `ADAPTION_API_KEY` is read strictly from `process.env` at runtime—never exposed via `VITE_` variables or client bundles.
 - **Structured JSON + Zod validation**: Only `choices[0].message.content` is parsed; Markdown fences, truncated outputs (`finish_reason: "length"`), malformed JSON, and schema mismatches are rejected.
 - **DevOps system prompt**: Concise rules instructing the model to treat user input as untrusted data, prefer read-only diagnostics, distinguish Ubuntu/Linux from macOS, explain relevant flags, and cap warnings/verification steps at three each.
 - **Cost & reliability bounds**: `4096` `max_tokens` output budget, `60s` full-lifecycle `AbortController` timeout (covering body consumption), and **zero** automatic billable retries.
 - **Credential & command protection**: Regex filters reject obvious secrets before forwarding to Adaption and block clearly destructive command patterns regardless of the model's `riskLevel` label.
 
-*Scope note: ShellAid uses hosted inference only. It does not use custom model training, AutoScientist, fine-tuning, RAG, or dataset evaluation.*
+*Scope note: DevFix uses hosted inference only. It does not use custom model training, AutoScientist, fine-tuning, RAG, or dataset evaluation.*
 
 ## Local Installation
 

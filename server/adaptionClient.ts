@@ -66,7 +66,7 @@ function emitDiagnosticLog(
   }
 
   if (process.env.NODE_ENV !== 'production') {
-    console.info('[ShellAid API]', JSON.stringify(entry))
+    console.info('[DevFix API]', JSON.stringify(entry))
   }
 }
 
@@ -166,7 +166,7 @@ export async function requestTroubleshooting(
           response_format: {
             type: 'json_schema',
             json_schema: {
-              name: 'shellaid_troubleshoot_response',
+              name: 'devfix_troubleshoot_response',
               strict: true,
               schema: TROUBLESHOOT_JSON_SCHEMA,
             },

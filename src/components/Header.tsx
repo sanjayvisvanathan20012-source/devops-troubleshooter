@@ -12,7 +12,7 @@ export function Header() {
             <Terminal className="h-5 w-5" aria-hidden="true" />
           </div>
           <span className="truncate text-lg font-semibold tracking-tight text-[#F8FAFC]">
-            ShellAid
+            DevFix
           </span>
         </div>
 

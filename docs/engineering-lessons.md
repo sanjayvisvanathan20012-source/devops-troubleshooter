@@ -1,6 +1,6 @@
 # Engineering Lessons
 
-This log records real debugging and design incidents encountered while building ShellAid, separating **observed facts** from **probable root causes**.
+This log records real debugging and design incidents encountered while building DevFix, separating **observed facts** from **probable root causes**.
 
 ## 1. API Authentication and Shell Environment Scope
 - **Problem**: An early direct Node test against the Adaption Chat Completions endpoint returned `HTTP 401: Invalid or revoked API key`.
@@ -21,7 +21,7 @@ This log records real debugging and design incidents encountered while building 
 - **Lesson learned**: Verify the provider contract manually once before writing integration code, then rely on mocked automated tests to avoid burning API credits in CI.
 
 ## 4. AI Response Truncation (`max_tokens: 1500` → `4096`)
-- **Problem**: During a real browser request, ShellAid rejected an upstream response with `"The AI response was truncated before finishing."` (triggered by `finish_reason: "length"`).
+- **Problem**: During a real browser request, DevFix rejected an upstream response with `"The AI response was truncated before finishing."` (triggered by `finish_reason: "length"`).
 - **Investigation**: The initial configuration set `max_tokens: 1500` with a `30s` timeout and `json_schema` output. **Probable root cause**: `qwen3.5-397b` can consume internal reasoning tokens (counted against `max_tokens`) before emitting the final JSON in `choices[0].message.content`, exhausting `1500` tokens mid-JSON. Note that raw reasoning content is intentionally never exposed or logged.
 - **Resolution**:
   - Increased `max_tokens` from `1500` to `4096` (bounded, without sending `max_completion_tokens` alongside it).

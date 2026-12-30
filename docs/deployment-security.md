@@ -1,4 +1,4 @@
-# ShellAid Deployment Security Guide (Vercel Hobby)
+# DevFix Deployment Security Guide (Vercel Hobby)
 
 This document separates **implemented code-level protections** from **pending external Vercel dashboard configuration**.
 

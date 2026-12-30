@@ -99,7 +99,7 @@ export function PromptForm({
         <span>
           {demoMode
             ? 'Remove passwords, access tokens, and API keys before pasting terminal logs. Demo Mode stays local and does not save input.'
-            : 'Remove passwords, access tokens, and API keys before pasting terminal logs. Live requests are processed by Adaption through the ShellAid server API.'}
+            : 'Remove passwords, access tokens, and API keys before pasting terminal logs. Live requests are processed by Adaption through the DevFix server API.'}
         </span>
       </p>
 

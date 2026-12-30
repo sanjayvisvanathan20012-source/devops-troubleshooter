@@ -1,6 +1,6 @@
 # API Reference
 
-ShellAid exposes a single server-side endpoint: `POST /api/troubleshoot`.
+DevFix exposes a single server-side endpoint: `POST /api/troubleshoot`.
 
 ## Request
 

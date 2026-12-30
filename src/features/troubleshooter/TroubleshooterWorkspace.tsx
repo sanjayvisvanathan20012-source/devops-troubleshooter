@@ -119,7 +119,7 @@ export function TroubleshooterWorkspace() {
     setAnnouncement(
       demoMode
         ? 'Analyzing terminal input in Demo Mode.'
-        : 'Sending troubleshooting request to ShellAid.',
+        : 'Sending troubleshooting request to DevFix.',
     )
 
     try {

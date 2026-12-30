@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-test.describe('ShellAid live mode (mocked /api/troubleshoot)', () => {
+test.describe('DevFix live mode (mocked /api/troubleshoot)', () => {
   test('hides Demo Mode badge and renders live command response', async ({ page }) => {
     await page.route('**/api/troubleshoot', async (route) => {
       await route.fulfill({
@@ -85,7 +85,7 @@ test.describe('ShellAid live mode (mocked /api/troubleshoot)', () => {
   })
 })
 
-test.describe('ShellAid live mode rate-limit and non-JSON error handling', () => {
+test.describe('DevFix live mode rate-limit and non-JSON error handling', () => {
   test('handles HTTP 429 with Retry-After header and does not retry automatically', async ({
     page,
   }) => {

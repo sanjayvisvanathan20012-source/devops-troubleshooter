@@ -5,7 +5,7 @@ import { createTroubleshootHandler } from './server/handler.ts'
 
 function localApiPlugin(mode: string): Plugin {
   return {
-    name: 'shellaid-local-api',
+    name: 'devfix-local-api',
     apply: 'serve',
     configureServer(server) {
       const env = loadEnv(mode, process.cwd(), '')
