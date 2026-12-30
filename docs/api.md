@@ -142,7 +142,7 @@ All errors return a sanitized JSON body (raw upstream errors, prompts, and crede
 | `405` | `METHOD_NOT_ALLOWED` | HTTP method other than `POST` (includes `Allow: POST`) |
 | `413` | `PAYLOAD_TOO_LARGE` | Raw body exceeds `16,384` bytes or `input` exceeds `3,000` characters |
 | `415` | `UNSUPPORTED_MEDIA_TYPE` | Missing or non-`application/json` `Content-Type` header |
-| `429` | `RATE_LIMITED` | Upstream rate limit (or edge WAF firewall rule once configured on Vercel) |
+| `429` | `RATE_LIMITED` | Upstream rate limit or Vercel WAF edge rule (`5` requests per IP per `60` seconds) |
 | `502` | `BAD_GATEWAY` | Upstream non-JSON, empty content, truncated output (`finish_reason: "length"`), Markdown fences, schema failure, unsupported structured output config, or blocked unsafe command |
 | `503` | `SERVICE_UNAVAILABLE` | `ADAPTION_ENABLED=false`, missing `ADAPTION_API_KEY`, upstream `401`/`403` auth failure, or network failure |
 | `504` | `GATEWAY_TIMEOUT` | Upstream request or response body consumption exceeded the `60,000ms` timeout |

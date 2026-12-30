@@ -1,6 +1,6 @@
 # DevFix Deployment Security Guide (Vercel Hobby)
 
-This document separates **implemented code-level protections** from **pending external Vercel dashboard configuration**.
+This document summarizes **implemented repository protections** and **verified Vercel production configuration** for `https://devfix-eight.vercel.app`.
 
 ## 1. Implemented Protections (Repository)
 
@@ -30,13 +30,13 @@ This document separates **implemented code-level protections** from **pending ex
   - `Content-Security-Policy` locked to `'self'` (no inline scripts/styles, `frame-ancestors 'none'`, `object-src 'none'`)
   - `Cache-Control: no-store` on `/api/(.*)`
 
-## 2. Pending External Configuration (Vercel Dashboard)
+## 2. Verified Production Configuration (Vercel Dashboard)
 
-> **Status: PENDING** — Must be configured manually in Vercel after deploying. Do not rely on in-memory serverless rate limiting.
+> **Status: ACTIVE & VERIFIED** — Deployed to `https://devfix-eight.vercel.app`. Do not rely on in-memory serverless rate limiting.
 
 ### Vercel WAF Rate-Limiting Rule
 
-Configure the following rule in **Vercel Project → Firewall → Custom Rules**:
+Configured in **Vercel Project → Firewall → Custom Rules** and verified manually (subsequent requests beyond 5 per IP per 60 seconds returned `HTTP 429 Too Many Requests`):
 
 - **Route**: `/api/troubleshoot`
 - **Method**: `POST`
@@ -47,13 +47,13 @@ Configure the following rule in **Vercel Project → Firewall → Custom Rules**
 
 ### Vercel Environment Variables
 
-Set these in **Vercel Project → Settings → Environment Variables** (never prefix with `VITE_`):
+Configured in **Vercel Project → Settings → Environment Variables** (never prefixed with `VITE_`):
 
 - `ADAPTION_API_KEY` (Secret, Production & Preview as needed)
 - `ADAPTION_MODEL` (`qwen3.5-397b`)
 - `ADAPTION_ENABLED` (`true` normally; set to `false` and redeploy as an emergency kill switch to halt upstream AI calls)
 
-### Provider-Side Cost Controls
+### Ongoing Operational Practice
 
-- Confirm billing alerts / hard spend limits in your Adaption account before sharing the public URL.
+- Maintain billing alerts / hard spend limits in your Adaption account for cost control.
 - Review Vercel Hobby function invocation and bandwidth usage periodically.

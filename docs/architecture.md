@@ -8,7 +8,7 @@ DevFix separates its browser UI from its AI provider integration using a thin Ba
 flowchart LR
   User["Developer Browser"] -->|"Static Assets"| SPA["React + Vite SPA\n(src/)"]
   SPA -->|"Demo Mode\nVITE_DEMO_MODE=true"| Demo["Local Sample Data\n(src/services/demoData.ts)"]
-  SPA -->|"Live Mode\nPOST /api/troubleshoot"| Edge["Vercel Edge / WAF\n(Security Headers & Planned Rate Limit)"]
+  SPA -->|"Live Mode\nPOST /api/troubleshoot"| Edge["Vercel Edge / WAF\n(Security Headers & Active Rate Limit)"]
   Edge --> Entry["Vercel Function\n(api/troubleshoot.ts)"]
   SPA -.->|"Local Dev\nPOST /api/troubleshoot"| ViteMW["Vite Local API Middleware\n(vite.config.ts)"]
   Entry --> Handler["Shared HTTP Handler\n(server/handler.ts)"]

@@ -2,6 +2,9 @@
 
 **Safe, structured AI troubleshooting for Linux, macOS, Docker, Git, and networking commands.**
 
+**[Live Demo: devfix-eight.vercel.app](https://devfix-eight.vercel.app)**
+
+[![CI](https://github.com/sanjayvisvanathan20012-source/devops-troubleshooter/actions/workflows/ci.yml/badge.svg)](https://github.com/sanjayvisvanathan20012-source/devops-troubleshooter/actions/workflows/ci.yml)
 ![React](https://img.shields.io/badge/React-19-0F172A?logo=react&logoColor=38BDF8)
 ![TypeScript](https://img.shields.io/badge/TypeScript-Strict-0F172A?logo=typescript&logoColor=38BDF8)
 ![Vite](https://img.shields.io/badge/Vite-8-0F172A?logo=vite&logoColor=38BDF8)
@@ -60,7 +63,7 @@ DevFix addresses these gaps with strict schema validation, safety filtering, lea
 | Validation | Zod (strict request/response runtime schemas + JSON Schema structured output) |
 | Linting & Types | `oxlint`, `tsc -b` (project references for `app`, `node`, and `server`) |
 | Automated Testing | Node.js built-in test runner (`node:test`) and Playwright Chromium |
-| Deployment Target | Vercel Hobby (with planned Vercel WAF rate limiting) |
+| Deployment | Vercel Hobby (production live with active Vercel WAF rate limiting) |
 
 ## Architecture
 
@@ -177,7 +180,7 @@ Implemented in the repository:
 - `Cache-Control: no-store` on all `/api/*` responses and security headers in `vercel.json` (strict `'self'` CSP, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`).
 - Dev-only structured logging that never records prompts, commands, API keys, raw responses, or reasoning content.
 
-See [docs/deployment-security.md](docs/deployment-security.md) for the complete checklist and planned Vercel WAF rule.
+See [docs/deployment-security.md](docs/deployment-security.md) for the complete checklist and verified Vercel WAF rate-limiting rule (`5` requests per IP per `60` seconds).
 
 ## Engineering Challenges and Lessons
 
@@ -189,17 +192,16 @@ Key incidents resolved during development—including shell environment scope (`
 |---|---|
 | Local frontend, backend handler & security controls | Implemented |
 | `vercel.json` security headers configuration | Implemented |
-| Automated tests (51 mocked tests) | Implemented & Passing |
-| Public GitHub repository publication | Pending |
-| GitHub Actions CI workflow | Pending |
-| Vercel deployment & environment variable setup | Pending |
-| Vercel WAF rate-limit rule (`POST /api/troubleshoot`, 5 req / 60s / IP) | Pending |
-| Live production verification | Pending |
+| Automated tests (51 mocked tests) | Passing (local + GitHub Actions CI) |
+| Public GitHub repository publication | Published |
+| GitHub Actions CI workflow (`.github/workflows/ci.yml`) | Passing (both workflow runs succeeded) |
+| Vercel production deployment (`https://devfix-eight.vercel.app`) | Deployed & Live |
+| Vercel WAF rate-limit rule (`POST /api/troubleshoot`, 5 req / 60s / IP) | Active & Verified (`HTTP 429` returned after limit) |
+| Live Adaption AI response | Verified manually |
 
 ## Future Improvements
 
-- Add a GitHub Actions CI workflow running `typecheck`, `lint`, `build`, `test:backend`, and `test:e2e`.
-- Activate Vercel WAF rate limiting and Adaption spend alerts before public sharing.
+- Review Adaption billing alerts / hard spend limits and Vercel usage metrics periodically.
 - Expand live troubleshooting examples and copy-ready diagnostic follow-up commands.
 - Add keyboard-accessible command history stored only in ephemeral React state (never persisted to browser storage).
 
